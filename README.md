@@ -2,13 +2,15 @@
 
 # OpenMenu
 
-Mac 菜单栏里的个人提示词和链接收藏夹。点击菜单栏的流彩书签，直接从分组列表中复制提示词或打开链接。需要搜索时，可以使用 Raycast 或 Alfred，也可以点菜单里的「搜索与管理…」。OpenMenu 不注册全局快捷键。下图使用示例数据，首次安装不会添加示例收藏。
+Mac 菜单栏里的个人提示词和链接收藏夹。点击菜单栏的流彩书签，直接从分组列表中复制提示词或打开链接。需要搜索时，可以使用 Raycast 或 Alfred，也可以在「管理菜单…」里点放大镜。OpenMenu 不注册全局快捷键。下图使用示例数据，首次安装不会添加示例收藏。
 
 <img src="docs/menu.png" alt="分组下拉菜单" width="220">
 
-<details><summary>搜索与管理面板</summary>
+<details><summary>管理菜单和编辑提示词</summary>
 
-![中文界面](docs/preview.png)
+<img src="docs/preview.png" width="460" alt="菜单管理窗口">
+
+<img src="docs/editor.png" width="420" alt="编辑提示词">
 
 </details>
 
@@ -33,13 +35,52 @@ ln -s "$(brew --prefix cleanwk/tap/openmenu)/OpenMenu.app" ~/Applications/OpenMe
 
 ## 使用
 
-菜单栏下拉列表按置顶、自建分类、未分类提示词、未分类链接的顺序展示。每条只出现一次。悬停可查看摘要，点击提示词复制完整原文，点击链接打开网页，按住 Option 点击链接可复制网址。长分组可以展开「更多」。首次使用直接点击「新建提示词」或「收藏链接」，已有收藏时从底部的「更多」添加。
+点菜单栏的书签，直接选择提示词复制原文，选择链接打开网页。悬停可查看摘要，按住 Option 点击链接可以复制网址。置顶项只在顶部出现一次。长分组会把后面的条目放进「更多」。
 
-点击「搜索与管理…」可打开双栏面板。面板里的「… → 语言 / Language」可以随时切换简体中文、繁體中文、English 和日本語，默认跟随系统。切换只影响界面，提示词、分类和网址保持原文。
+从菜单底部的「…」选择「管理菜单…」，打开独立的 Mac 窗口。空收藏时可直接添加。点右上角的「＋」新建提示词、链接或分组。标题留空时自动采用正文首行或网站域名。也可以把浏览器里的网址拖进窗口。
 
-新建时可以留空标题，OpenMenu 会取首行文字或网址域名。输入一个新的分类名即可建分类。
+- 点分组进入，双击条目查看和编辑。右键可复制、置顶、移动或删除。
+- 在列表里拖动分组或同一分组中的条目调整顺序。编辑分组时可选「分区」直接展开，或选「子菜单」悬停展开。移除分组会把内容移到未分类。
+- 点放大镜搜索，支持标题、分类、正文、网址、拼音和首字母。多个词以空格隔开，回车复制或打开结果。
+- 菜单里的「语言 / Language」支持简体中文、繁體中文、English 和日本語，默认跟随系统。
 
-多个关键词用空格隔开，允许分别命中标题、分类、正文或网址。标题和分类可用拼音、首字母检索，多音字以系统转写为准。标题优先，同分时置顶优先。移除分类会把内容移到未分类。
+## 命令行与 Agent
+
+从 1.4 起，同一个 Homebrew 包安装 `openmenu` 和 `om`。前者打开菜单栏应用，后者在终端或 Agent 中直接操作本机收藏。无需 MCP、账号、API 密钥或常驻服务。自行构建时也可直接调用 `dist/OpenMenu.app/Contents/MacOS/om`。
+
+```sh
+om --help
+om list
+om search '润色 写作'
+om list --category '写作' --full
+om get "$id"
+om add prompt --title '审稿' --category '写作' < prompt.txt
+om add link 'https://developer.apple.com' --category '开发'
+om edit "$id" --category '阅读' --pin
+```
+
+成功时输出 JSON。用 `om list` 或 `om search` 返回的条目 UUID 替换 `$id`。默认不输出正文和网址，标题本身可能来自正文首行或域名。`om get` 和 `--full` 会返回原文。传空分类名 `--category ''` 表示未分类。只有使用时才把所需的内容交给受信任的 Agent。OpenMenu 不会自动调用任何模型。
+
+### 批量整理
+
+让 Agent 从 `om list` 拿到当前 `revision` 和条目 ID，按需要读取正文，把计划写到 `plan.json`。示例中的版本和 UUID 要换成真实值。
+
+```json
+{
+  "revision": "CURRENT_REVISION",
+  "changes": [
+    {"id": "ITEM_UUID", "title": "审稿", "category": "写作", "pinned": true}
+  ]
+}
+```
+
+```sh
+om organize < plan.json
+om organize --apply < plan.json
+```
+
+第一条只返回变更前后对照。第二条一次性写入，保留原有正文和网址，未提供的字段保持不变。未知或重复的 ID、未支持的字段会使整批失败。收藏库已变化时退出码为 75，重新读取后再生成计划。出错时 JSON 写入标准错误。没有批量删除操作。
+
 
 ## Raycast 和 Alfred
 

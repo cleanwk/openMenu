@@ -40,7 +40,9 @@ import Testing
   #expect(action == .use(prompt, copy: false))
   try choose(link.title)
   #expect(action == .use(link, copy: false))
-  try choose(L("搜索与管理…"))
+  let more = try #require(menu.items.last?.submenu)
+  let manage = try #require(more.items.firstIndex { $0.title == L("管理菜单…") })
+  more.performActionForItem(at: manage)
   #expect(action == .manage)
   model.change { $0.rename("写作", to: "工作") }
   menu.delegate?.menuNeedsUpdate?(menu)

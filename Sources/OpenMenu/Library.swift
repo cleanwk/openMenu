@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 enum Kind: String, Codable, CaseIterable {
   case prompt, link
@@ -55,6 +56,46 @@ struct Library: Codable, Equatable {
   private(set) var entries = [Entry]()
   private(set) var categories = [String]()
   private var version = 1
+  private(set) var submenus: Set<String>?
+
+  mutating func setGroup(_ old: String, name: String, submenu: Bool) {
+    let value = name.trim
+    guard !value.isEmpty, old == value || !categories.contains(value) else { return }
+    if old.isEmpty { categories.append(value) } else if old != value { rename(old, to: value) }
+    if submenu {
+      if submenus == nil { submenus = [] }
+      submenus?.insert(value)
+    } else {
+      submenus?.remove(value)
+    }
+  }
+  mutating func reorderGroups(_ indices: IndexSet, to target: Int) {
+    categories.move(fromOffsets: indices, toOffset: target)
+  }
+  mutating func reorder(_ items: [Entry], from indices: IndexSet, to target: Int) {
+    let ids = Set(items.map(\.id))
+    let positions = entries.indices.filter { ids.contains(entries[$0].id) }
+    guard positions.count == items.count else { return }
+    var sorted = items
+    sorted.move(fromOffsets: indices, toOffset: target)
+    for (pos, item) in zip(positions, sorted) { entries[pos] = item }
+  }
+
+  // Apply validated, metadata-only patches in a single pass over the library.
+  mutating func organize(_ updates: [Entry]) {
+    var folders = Set(categories)
+    for row in updates where !row.category.isEmpty && folders.insert(row.category).inserted {
+      categories.append(row.category)
+    }
+    let patches = Dictionary(uniqueKeysWithValues: updates.map { ($0.id, $0) })
+    for i in entries.indices {
+      if let patch = patches[entries[i].id] {
+        entries[i].title = patch.title
+        entries[i].category = patch.category
+        entries[i].pinned = patch.pinned
+      }
+    }
+  }
 
   mutating func save(_ entry: Entry) {
     let item = entry.normalized
@@ -74,16 +115,22 @@ struct Library: Codable, Equatable {
 
   mutating func rename(_ old: String, to new: String) {
     guard let i = categories.firstIndex(of: old), !categories.contains(new.trim) else { return }
+    if submenus?.remove(old) != nil, !new.trim.isEmpty { submenus?.insert(new.trim) }
     if new.trim.isEmpty { categories.remove(at: i) } else { categories[i] = new.trim }
     for j in entries.indices where entries[j].category == old { entries[j].category = new.trim }
   }
 
   static func load(_ url: URL) throws -> Library {
-    let library = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+    try decode(Data(contentsOf: url))
+  }
+
+  static func decode(_ data: Data) throws -> Library {
+    let library = try JSONDecoder().decode(Self.self, from: data)
+    let folders = Set(library.categories)
     guard library.version == 1, Set(library.entries.map(\.id)).count == library.entries.count,
-      Set(library.categories).count == library.categories.count,
+      folders.count == library.categories.count,
       library.entries.allSatisfy({
-        $0.valid && ($0.category.isEmpty || library.categories.contains($0.category))
+        $0.valid && ($0.category.isEmpty || folders.contains($0.category))
       })
     else { throw CocoaError(.fileReadCorruptFile) }
     return library
@@ -107,7 +154,7 @@ struct Library: Codable, Equatable {
     }
   }
 
-  func write(_ url: URL) throws {
+  @discardableResult func write(_ url: URL) throws -> Data {
     let fm = FileManager.default
     try fm.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
@@ -122,5 +169,6 @@ struct Library: Codable, Equatable {
     }
     defer { try? fm.removeItem(at: temporary) }
     try Self.replace(temporary, url)
+    return data
   }
 }

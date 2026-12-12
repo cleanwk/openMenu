@@ -14,6 +14,7 @@ app=dist/OpenMenu.app
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
 mkdir -p "$app/Contents/"{MacOS,Resources}
 install -m 755 "$bin/OpenMenu" "$app/Contents/MacOS/"
+ln -sf OpenMenu "$app/Contents/MacOS/om"
 cp Resources/Info.plist "$app/Contents/"
 cp -R Sources/OpenMenu/Locales/*.lproj "$app/Contents/Resources/"
 swift scripts/icon.swift

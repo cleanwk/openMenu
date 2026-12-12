@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 /// A status-bar menu independent of the panel's current search and filters.
 @MainActor final class FavoritesMenu: NSObject, NSMenuDelegate {
@@ -12,6 +13,7 @@ import AppKit
   private struct Section {
     let title: String
     let entries: [Entry]
+    var submenu = false
   }
 
   let root = NSMenu(title: "OpenMenu")
@@ -56,7 +58,9 @@ import AppKit
     let remaining = Dictionary(grouping: library.entries.lazy.filter { !$0.pinned }, by: \.category)
     for category in library.categories {
       if let rows = remaining[category] {
-        groups.append(Section(title: category, entries: rows))
+        groups.append(
+          Section(
+            title: category, entries: rows, submenu: library.submenus?.contains(category) == true))
       }
     }
     for kind in Kind.allCases {
@@ -67,6 +71,7 @@ import AppKit
   }
 
   private func updateRoot() {
+    model.reloadIfNeeded()
     let editing = model.draft != nil || model.managing
     guard revision != model.revision || locale != model.language || editing != hasEditor else {
       return
@@ -88,7 +93,9 @@ import AppKit
     } else {
       let limit = groups.count <= 3 ? 7 : 4
       for (index, group) in groups.enumerated() {
-        if index < 5 {
+        if group.submenu {
+          branch(group.title, rows: group.entries[...], in: root)
+        } else if index < 5 {
           if index > 0 { root.addItem(.separator()) }
           root.addItem(.sectionHeader(title: compact(group.title)))
           let rows = group.entries[...]
@@ -102,20 +109,56 @@ import AppKit
       }
     }
     if root.numberOfItems > 0 { root.addItem(.separator()) }
-    item(
-      editing ? L("继续编辑") : L("搜索与管理…"), symbol: editing ? "square.and.pencil" : "magnifyingglass",
-      to: root, action: #selector(manage))
-    if editing || groups.isEmpty {
-      item(L("退出 OpenMenu"), symbol: "power", to: root, action: #selector(quit))
-      return
-    }
     let more = NSMenu()
     more.autoenablesItems = false
-    for kind in Kind.allCases { addNew(kind, to: more) }
-    more.addItem(.separator())
-    item(L("退出 OpenMenu"), symbol: "power", to: more, action: #selector(quit))
-    let parent = item(L("更多"), symbol: "ellipsis", to: root, action: nil)
-    parent.submenu = more
+    let actions = groups.isEmpty ? root : more
+    item(
+      editing ? L("继续编辑") : L("管理菜单…"), symbol: "list.bullet", to: actions,
+      action: #selector(manage))
+    if !groups.isEmpty && !editing { for kind in Kind.allCases { addNew(kind, to: more) } }
+    actions.addItem(.separator())
+    let languages = NSMenu()
+    languages.autoenablesItems = false
+    for language in Language.allCases {
+      let option = NSMenuItem(
+        title: language.name, action: #selector(language(_:)), keyEquivalent: "")
+      option.representedObject = language
+      option.target = self
+      option.state = model.language == language ? .on : .off
+      languages.addItem(option)
+    }
+    let title = model.language.resolved == .english ? "Language" : L("语言") + " / Language"
+    item(title, symbol: "globe", to: actions, action: nil).submenu = languages
+    let login = item(L("登录时打开"), symbol: "power", to: actions, action: #selector(toggleLogin))
+    login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    actions.addItem(.separator())
+    item(
+      L("退出 OpenMenu"), symbol: "rectangle.portrait.and.arrow.right", to: actions,
+      action: #selector(quit))
+    if !groups.isEmpty {
+      let parent = item("", symbol: "ellipsis", to: root, action: nil)
+      parent.setAccessibilityLabel(L("更多"))
+      parent.submenu = more
+    }
+  }
+
+  @objc private func language(_ sender: NSMenuItem) {
+    if let language = sender.representedObject as? Language { model.language = language }
+  }
+  @objc private func toggleLogin() {
+    do {
+      let service = SMAppService.mainApp
+      if service.status == .enabled {
+        try service.unregister()
+      } else {
+        try service.register()
+        if service.status != .enabled { SMAppService.openSystemSettingsLoginItems() }
+      }
+      revision = nil
+    } catch {
+      model.problem = error.localizedDescription
+      perform(.manage)
+    }
   }
 
   private func compact(_ title: String) -> String {

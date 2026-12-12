@@ -25,6 +25,10 @@ class Openmenu < Formula
     inreplace "scripts/build.sh", "xcrun swiftc -O", "xcrun swiftc -Xfrontend -disable-sandbox -O"
     system "/bin/bash", "scripts/build.sh", "--formula"
     prefix.install "dist/OpenMenu.app"
+    (bin/"om").write <<~SH
+      #!/bin/bash
+      exec "#{opt_prefix}/OpenMenu.app/Contents/MacOS/OpenMenu" --cli "\$@"
+    SH
     (bin/"openmenu").write <<~SH
       #!/bin/bash
       if [[ "\$1" == "--launcher" ]]; then
@@ -36,6 +40,8 @@ class Openmenu < Formula
 
   test do
     system "/usr/bin/codesign", "--verify", "--strict", prefix/"OpenMenu.app"
+    assert_match 'om organize', shell_output("#{bin}/om --help")
+    assert_match '"revision"', shell_output("#{bin}/om list")
     %w[alfred raycast].each do |launcher|
       assert_match '"items"', shell_output("#{bin}/openmenu --launcher #{launcher}")
     end

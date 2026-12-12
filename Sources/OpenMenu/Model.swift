@@ -2,13 +2,18 @@ import AppKit
 import SwiftUI
 
 @MainActor final class Model: ObservableObject {
-  @Published private(set) var library = Library()
+  private(set) var counts: [String: Int] = [:]
+  @Published private(set) var library = Library() {
+    didSet { counts = library.entries.reduce(into: [:]) { $0[$1.category, default: 0] += 1 } }
+  }
   @Published private(set) var results = [Entry]()
   @Published var selected: UUID?
   @Published var query = "" { didSet { if oldValue != query { refresh() } } }
   @Published var scope = Scope() { didSet { if oldValue != scope { refresh() } } }
   @Published var draft: Entry?
-  @Published var managing = false
+  @Published var groupName: String?
+  @Published var showSearch = false
+  var managing: Bool { groupName != nil }
   @Published var problem: String?
   @Published var focus = 0
   @Published var language = Language.saved {
@@ -28,6 +33,34 @@ import SwiftUI
   private var index = SearchIndex()
   private let url: URL?
   private var writable = true
+  private var diskRevision = "empty"
+  private var lastFile: Date?
+  private func stamp(_ url: URL) -> Date? {
+    (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+  }
+
+  func reloadIfNeeded(force: Bool = false) {
+    guard let url, (draft == nil && !managing) || force else { return }
+    let stamp = stamp(url)
+    guard force || stamp != lastFile else { return }
+    do {
+      let state = try Store.read(url)
+      lastFile = stamp
+      writable = true
+      guard diskRevision != state.revision else { return }
+      diskRevision = state.revision
+      library = state.library
+      revision += 1
+      index.update(library.entries)
+      if let name = scope.category, !name.isEmpty, !library.categories.contains(name) {
+        scope.category = nil
+      }
+      refresh(keeping: selected)
+    } catch {
+      writable = false
+      problem = L("无法读取本地收藏，已暂停写入以保护原文件。")
+    }
+  }
 
   init(
     file: URL? = Library.location,
@@ -35,8 +68,11 @@ import SwiftUI
   ) {
     url = file
     do {
-      if let file, FileManager.default.fileExists(atPath: file.path) {
-        library = try Library.load(file)
+      if let file {
+        lastFile = stamp(file)
+        let state = try Store.read(file)
+        diskRevision = state.revision
+        library = state.library
       } else {
         library = initial
       }
@@ -44,6 +80,7 @@ import SwiftUI
       writable = false
       problem = L("无法读取本地收藏，已暂停写入以保护原文件。") + "\n" + error.localizedDescription
     }
+    counts = library.entries.reduce(into: [:]) { $0[$1.category, default: 0] += 1 }
     index.update(library.entries)
     refresh()
   }
@@ -80,19 +117,33 @@ import SwiftUI
     body(&next)
     do {
       if let url {
-        if FileManager.default.fileExists(atPath: url.path) {
-          try Library.backUp(url)
-        }
-        try next.write(url)
+        diskRevision = try Store.commit(next, to: url, expected: diskRevision)
+        lastFile = nil
       }
       library = next
       revision += 1
       index.update(next.entries)
       refresh(keeping: selected)
       return true
+    } catch Store.Failure.conflict {
+      reloadIfNeeded(force: true)
+      problem = L("收藏已更改，请重新搜索。")
+      return false
     } catch {
       problem = L("保存失败。") + "\n" + error.localizedDescription
       return false
+    }
+  }
+
+  func addLinks(_ urls: [URL], category: String) -> Bool {
+    var known = Set(library.entries.compactMap(\.url))
+    let links = urls.compactMap { url -> Entry? in
+      let row = Entry(kind: .link, content: url.absoluteString, category: category)
+      return row.valid && known.insert(url).inserted ? row : nil
+    }
+    guard !links.isEmpty else { return false }
+    return change { collection in
+      for item in links.reversed() { collection.save(item) }
     }
   }
 
@@ -100,7 +151,16 @@ import SwiftUI
     draft = Entry(kind: kind, category: scope.category ?? "")
   }
 
-  func save(_ item: Entry) {
+  func save(_ input: Entry) {
+    var item = input
+    if let original = draft, original.id == item.id,
+      let current = library.entries.first(where: { $0.id == item.id }), original != current
+    {
+      // Keep concurrent reorganization when the draft only changed its body.
+      if item.category == original.category { item.category = current.category }
+      if item.title == original.title { item.title = current.title }
+      if item.pinned == original.pinned { item.pinned = current.pinned }
+    }
     guard item.valid else { return }
     if item.kind == .link,
       let duplicate = library.entries.first(where: { $0.id != item.id && $0.url == item.url })
