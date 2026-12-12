@@ -34,6 +34,7 @@ class Openmenu < Formula
   test do
     system "/usr/bin/codesign", "--verify", "--strict", prefix/"OpenMenu.app"
     assert_predicate prefix/"OpenMenu.app/Contents/MacOS/OpenMenu", :executable?
+    assert_predicate prefix/"OpenMenu.app/Contents/Resources/OpenMenu.icns", :file?
     %w[en ja zh-Hans zh-Hant].each do |locale|
       assert_predicate prefix/"OpenMenu.app/Contents/Resources/#{locale}.lproj/Localizable.strings", :file?
     end

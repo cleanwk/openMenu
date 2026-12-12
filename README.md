@@ -1,3 +1,5 @@
+<img src="Sources/OpenMenu/R2.png" alt="OpenMenu" width="88">
+
 # OpenMenu
 
 Mac 菜单栏里的个人提示词和链接收藏夹。打开就能输入，左侧挑选，右侧核对全文。示例截图来自调试版，首次启动是空白收藏库。

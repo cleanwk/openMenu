@@ -6,7 +6,7 @@ let package = Package(
   defaultLocalization: "en",
   platforms: [.macOS(.v15)],
   targets: [
-    .executableTarget(name: "OpenMenu", resources: [.process("Locales")]),
+    .executableTarget(name: "OpenMenu", resources: [.process("Locales"), .copy("R2.png")]),
     .testTarget(name: "OpenMenuTests", dependencies: ["OpenMenu"]),
   ],
   swiftLanguageModes: [.v5]

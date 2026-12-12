@@ -2,6 +2,24 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
+@MainActor enum Artwork {
+  static let icon: NSImage = {
+    if let url = Bundle.main.url(forResource: "OpenMenu", withExtension: "icns"),
+      let image = NSImage(contentsOf: url)
+    {
+      return image
+    }
+    #if SWIFT_PACKAGE
+      if let url = Bundle.module.url(forResource: "R2", withExtension: "png"),
+        let image = NSImage(contentsOf: url)
+      {
+        return image
+      }
+    #endif
+    return NSApp.applicationIconImage
+  }()
+}
+
 private final class Panel: NSPanel {
   override var canBecomeKey: Bool { true }
   var handle: (NSEvent) -> Bool = { _ in false }
@@ -22,9 +40,13 @@ private final class Panel: NSPanel {
   private var model: Model!
   private var key: EventHotKeyRef?
   private var eventHandler: EventHandlerRef?
-  private var icon: NSImage? {
-    NSImage(systemSymbolName: "bookmark.square", accessibilityDescription: "OpenMenu")
-  }
+  private lazy var icon: NSImage = {
+    let image = Artwork.icon.copy() as! NSImage
+    image.size = NSSize(width: 20, height: 20)
+    image.isTemplate = false
+    image.accessibilityDescription = "OpenMenu"
+    return image
+  }()
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     #if DEBUG

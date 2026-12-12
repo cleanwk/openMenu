@@ -281,8 +281,10 @@ struct Palette: View {
 
   var empty: some View {
     VStack(spacing: 14) {
-      Image(systemName: "bookmark.square.fill").font(.system(size: 42)).foregroundStyle(
-        accent.gradient)
+      Image(nsImage: Artwork.icon).resizable().interpolation(.high)
+        .frame(width: 84, height: 84)
+        .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+        .accessibilityHidden(true)
       Text(L("收藏常用提示词和链接")).font(.system(size: 21, weight: .semibold))
       Text(L("按 ⌘N 写下第一条提示词，或按 ⌘L 收藏网址。")).foregroundStyle(.secondary)
       HStack(spacing: 10) {
