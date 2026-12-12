@@ -2,7 +2,7 @@ import Foundation
 
 enum Kind: String, Codable, CaseIterable {
   case prompt, link
-  var label: String { self == .prompt ? "提示词" : "链接" }
+  var label: String { self == .prompt ? L("提示词") : L("链接") }
   var symbol: String { self == .prompt ? "text.quote" : "link" }
 }
 
@@ -24,7 +24,8 @@ struct Entry: Codable, Identifiable, Equatable {
 
   var suggestedTitle: String {
     if kind == .link { return url?.host ?? "" }
-    return String((content.trim.split(whereSeparator: \.isNewline).first ?? "").prefix(36))
+    return String(content.drop(while: \.isWhitespace).prefix(36).prefix(while: { !$0.isNewline }))
+      .trim
   }
 
   var normalized: Entry {
@@ -35,7 +36,7 @@ struct Entry: Codable, Identifiable, Equatable {
     return copy
   }
 
-  var valid: Bool { kind == .prompt ? !content.trim.isEmpty : url != nil }
+  var valid: Bool { kind == .prompt ? content.contains { !$0.isWhitespace } : url != nil }
 }
 
 extension String {
@@ -85,6 +86,24 @@ struct Library: Codable, Equatable {
     return library
   }
 
+  static func backUp(_ url: URL) throws {
+    let fm = FileManager.default
+    let folder = url.deletingLastPathComponent()
+    let backup = folder.appending(path: "previous.json")
+    let temporary = folder.appending(path: UUID().uuidString)
+    // Preserve the actual on-disk bytes and let APFS clone the file when possible.
+    try fm.copyItem(at: url, to: temporary)
+    defer { try? fm.removeItem(at: temporary) }
+    try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: temporary.path)
+    try replace(temporary, backup)
+  }
+
+  private static func replace(_ temporary: URL, _ target: URL) throws {
+    if Darwin.rename(temporary.path, target.path) != 0 {
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+  }
+
   func write(_ url: URL) throws {
     let fm = FileManager.default
     try fm.createDirectory(
@@ -99,11 +118,6 @@ struct Library: Codable, Equatable {
       throw CocoaError(.fileWriteUnknown)
     }
     defer { try? fm.removeItem(at: temporary) }
-    if renameFile(temporary.path, url.path) != 0 {
-      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-    }
+    try Self.replace(temporary, url)
   }
-}
-private func renameFile(_ source: String, _ destination: String) -> Int32 {
-  Darwin.rename(source, destination)
 }

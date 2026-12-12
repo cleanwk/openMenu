@@ -28,6 +28,39 @@ struct SearchIndex {
     }
   }
 
+  // Preserve phrase context for polyphonic characters. Reuse repeated phrases
+  // across related prompts, even when their version numbers differ.
+  private struct Romanizer {
+    var phrases = [Substring: String]()
+    static func han(_ c: Character) -> Bool {
+      guard let first = c.unicodeScalars.first?.value else { return false }
+      return (0x3400...0x9fff).contains(first) || (0x20000...0x323af).contains(first)
+    }
+    mutating func phonetic(_ value: String) -> String {
+      guard value.contains(where: Self.han) else { return "" }
+      var result = ""
+      var offset = value.startIndex
+      while offset < value.endIndex {
+        let isHan = Self.han(value[offset])
+        let end = value[offset...].firstIndex { Self.han($0) != isHan } ?? value.endIndex
+        let part = value[offset..<end]
+        if isHan {
+          if phrases[part] == nil {
+            phrases[part] =
+              String(part).applyingTransform(.mandarinToLatin, reverse: false)?.folded
+              ?? String(part)
+          }
+          result += " " + (phrases[part] ?? "") + " "
+        } else {
+          result += part
+        }
+        offset = end
+      }
+      let words = result.split(separator: " ")
+      return words.joined() + " " + String(words.compactMap(\.first))
+    }
+  }
+
   private struct Record {
     let entry: Entry
     let title: Field
@@ -35,22 +68,14 @@ struct SearchIndex {
     let text: Field
     let phonetic: Field
 
-    init(_ entry: Entry) {
+    init(_ entry: Entry, romanizer: inout Romanizer) {
       self.entry = entry
       let name = entry.title.folded
       let folder = entry.category.folded
       title = Field(name)
       category = Field(folder)
       text = Field(entry.content.folded)
-      let label = name + " " + folder
-      if label.unicodeScalars.contains(where: { (0x3400...0x9fff).contains($0.value) }),
-        let latin = label.applyingTransform(.mandarinToLatin, reverse: false)
-      {
-        let words = latin.folded.split(separator: " ")
-        phonetic = Field(words.joined() + " " + String(words.compactMap(\.first)))
-      } else {
-        phonetic = Field("")
-      }
+      phonetic = Field(romanizer.phonetic(name + " " + folder))
     }
 
     func score(_ word: [UInt8]) -> Int? {
@@ -70,10 +95,16 @@ struct SearchIndex {
   private func pair(_ first: UInt8, _ second: UInt8) -> Int { (Int(first) << 8) | Int(second) }
 
   mutating func update(_ entries: [Entry]) {
+    var romanizer = Romanizer()
     var next = [UUID: Record]()
+    next.reserveCapacity(entries.count)
     records = entries.map { item in
       let record: Record
-      if let old = cache[item.id], old.entry == item { record = old } else { record = Record(item) }
+      if let old = cache[item.id], old.entry == item {
+        record = old
+      } else {
+        record = Record(item, romanizer: &romanizer)
+      }
       next[item.id] = record
       return record
     }
@@ -107,6 +138,7 @@ struct SearchIndex {
 
   func search(_ query: String, _ scope: Scope = Scope()) -> [Entry] {
     let words = Self.words(query).map { Array($0.utf8) }
+    if words.isEmpty && scope == Scope() { return records.map(\.entry) }
     var matches = [(Int, Entry)]()
     var candidates: [Int32]?
     if !postings.isEmpty {

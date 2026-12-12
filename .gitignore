@@ -3,3 +3,5 @@
 .swiftpm/
 dist/
 *.xcuserstate
+# Individual renderings are reproducible with scripts/candidates.swift.
+docs/icons/[0-9][0-9]*.png

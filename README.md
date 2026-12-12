@@ -25,6 +25,8 @@ ln -s "$(brew --prefix cleanwk/private/openmenu)/OpenMenu.app" ~/Applications/Op
 
 ## 使用
 
+「… → 语言 / Language」可以随时切换简体中文、繁體中文、English 和日本語，默认跟随系统。切换只影响界面，提示词、分类和网址保持原文。
+
 | 快捷键 | 操作 |
 | --- | --- |
 | ⌃⌥空格 | 唤起或收起，快捷键被占用时点菜单栏书签图标 |
@@ -45,13 +47,19 @@ ln -s "$(brew --prefix cleanwk/private/openmenu)/OpenMenu.app" ~/Applications/Op
 
 ```sh
 swift test -c release
-OPENMENU_BENCH=1 swift test -c release --filter benchmark
+OPENMENU_BENCH=1 swift test -c release --no-parallel
 swift build
 .build/debug/OpenMenu --smoke
 .build/debug/OpenMenu --snapshots
 scripts/build.sh
 ```
 
-调试自测使用独立内存库和独立剪贴板。性能测试仅计索引查询，排除绘制、磁盘和启动。10,000 条合成数据按编号、中文关键词和组合查询分别统计。索引对 500 条以上的库用 UTF-8 相邻字节对筛选候选，再按全部词逐一核实。
+调试自测使用独立内存库和独立剪贴板。单独的 benchmark 测试仅计索引查询。chineseWorkflow 另测 10,000 条模拟中文提示词的文件读取与建索引、连续检索、复制和保存，详见[性能记录](docs/performance.md)。索引对 500 条以上的库用 UTF-8 相邻字节对筛选候选，再按全部词逐一核实。
 
 发版先更新 Info.plist 和测试，推送提交及对应版本标签。用 `scripts/stage-tap.sh <私有Tap检出目录>` 生成固定提交的 Formula，检查差异，推送私有 Tap。验证 `brew test cleanwk/private/openmenu`。
+
+## 图标候选
+
+[十个轮廓](docs/icons/candidates.png) · [三款的八种配色](docs/icons/colors.png)
+
+运行 `swift scripts/candidates.swift` 即可用原生 Core Graphics 从路径重新生成所有 1024 像素单图和预览。预览不打包进安装的应用。

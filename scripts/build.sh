@@ -15,6 +15,7 @@ version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resourc
 mkdir -p "$app/Contents/"{MacOS,Resources}
 install -m 755 "$bin/OpenMenu" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
+cp -R Sources/OpenMenu/Locales/*.lproj "$app/Contents/Resources/"
 swift scripts/icon.swift
 iconutil -c icns .build/OpenMenu.iconset -o "$app/Contents/Resources/OpenMenu.icns"
 codesign -f --sign "${SIGN_IDENTITY:--}" --options runtime "$app"

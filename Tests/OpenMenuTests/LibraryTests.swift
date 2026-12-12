@@ -130,3 +130,101 @@ import Testing
     #expect(large.search(q) == small.search(q))
   }
 }
+
+@Test func translations() {
+  #expect(Language.resolve(["zh-TW"]) == .traditional)
+  #expect(Language.resolve(["zh-HK"]) == .traditional)
+  #expect(Language.resolve(["zh-CN"]) == .simplified)
+  #expect(Language.resolve(["ja-JP"]) == .japanese)
+  #expect(Language.resolve(["fr"]) == .english)
+  let original = Language.simplified.load()
+  #expect(original.count == 81)
+  for language in Language.allCases {
+    let table = language.load()
+    #expect(Set(table.keys) == Set(original.keys))
+    for (key, value) in table {
+      #expect(!value.isEmpty)
+      for token in ["%@", "%d"] {
+        #expect(
+          key.components(separatedBy: token).count == value.components(separatedBy: token).count)
+      }
+    }
+  }
+}
+
+@Test @MainActor func copyUnmodified() {
+  let store = Model(file: nil)
+  store.pasteboard = NSPasteboard.withUniqueName()
+  defer { store.pasteboard.releaseGlobally() }
+  for entry in [
+    Entry(content: "\t『会議』\r\n  桌面😀  \n\n"),
+    Entry(kind: .link, content: "https://example.com/日本語?q=%20"),
+  ] {
+    store.save(entry)
+    store.use(entry, copy: true)
+    #expect(
+      store.pasteboard.string(forType: .string)?.utf8.elementsEqual(entry.content.utf8) == true)
+  }
+}
+
+@Test @MainActor func chineseWorkflow() throws {
+  guard ProcessInfo.processInfo.environment["OPENMENU_BENCH"] == "1" else { return }
+  let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let file = folder.appending(path: "library.json")
+  struct Fixture: Encodable {
+    let entries: [Entry]
+    let version = 1
+    let categories = ["程序开发", "客户沟通", "内容创作", "学术研究"]
+  }
+  let names = ["代码审查", "会议纪要", "中文润色", "文献摘要"]
+  let rows = (0..<10000).map { i in
+    Entry(
+      title: "\(names[i%4]) 第\(i)版",
+      content: String(repeating: "根据给出的材料输出清晰的结构，并按优先级排序。请勿捏造来源。\n", count: i % 12 + 1)
+        + "项目编号 \(i)", category: Fixture(entries: []).categories[i % 4])
+  }
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  try JSONEncoder().encode(Fixture(entries: rows)).write(to: file)
+  let start = DispatchTime.now().uptimeNanoseconds
+  let model = Model(file: file)
+  func elapsed(_ ns: UInt64) -> Double { Double(DispatchTime.now().uptimeNanoseconds - ns) / 1e6 }
+  print("CN model load ms", elapsed(start))
+  #expect(model.results.count == 10000)
+  model.pasteboard = .withUniqueName()
+  defer { model.pasteboard.releaseGlobally() }
+  var searches = [Double]()
+  var copies = [Double]()
+  for _ in 0..<20 {
+    for q in ["", "中", "中文", "中文润色", "中文润色 项目", "中文润色 项目 8002", "zwrs 8002"] {
+      let t = DispatchTime.now().uptimeNanoseconds
+      model.query = q
+      searches.append(elapsed(t))
+    }
+    let chosen = try #require(model.current)
+    #expect(chosen.id == rows[8002].id)
+    let t = DispatchTime.now().uptimeNanoseconds
+    model.use(chosen)
+    copies.append(elapsed(t))
+    #expect(model.pasteboard.string(forType: .string) == chosen.content)
+  }
+  for (name, times) in [("CN queries", searches), ("CN copies", copies)] {
+    print(
+      name, "ms p50", times.sorted()[times.count / 2 - 1], "p95",
+      times.sorted()[times.count * 95 / 100 - 1])
+  }
+  let t = DispatchTime.now().uptimeNanoseconds
+  model.save(Entry(title: "整理论点", content: "整理这段文字中的论点。"))
+  print("CN save ms", elapsed(t))
+  #expect(model.library.entries.count == 10001)
+}
+
+@Test func mixedLabels() {
+  let prompt = Entry(title: "中文润色 第8002版", content: "内容", category: "写作")
+  var index = SearchIndex()
+  index.update([prompt])
+  for query in ["zwrs 8002", "zhongwenrunse", "xiezu", "内容 版"] {
+    #expect(index.search(query) == [prompt])
+  }
+  #expect(Entry(content: "   \n \t 标题  \n\n正文").suggestedTitle == "标题")
+}

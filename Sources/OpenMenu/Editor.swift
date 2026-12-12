@@ -71,31 +71,35 @@ struct Editor: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Label((editing ? "编辑" : "新建") + entry.kind.label, systemImage: entry.kind.symbol)
-          .font(.system(size: 16, weight: .semibold))
+        Label(
+          entry.kind == .prompt
+            ? (editing ? L("编辑提示词") : L("新建提示词")) : (editing ? L("编辑链接") : L("收藏链接")),
+          systemImage: entry.kind.symbol
+        )
+        .font(.system(size: 16, weight: .semibold))
         Spacer()
-        Button("取消", action: close).keyboardShortcut(.cancelAction)
-        Button("保存") { model.save(entry) }.buttonStyle(.borderedProminent)
-          .keyboardShortcut("s").disabled(!entry.valid).help("保存  ⌘S")
+        Button(L("取消"), action: close).keyboardShortcut(.cancelAction)
+        Button(L("保存")) { model.save(entry) }.buttonStyle(.borderedProminent)
+          .keyboardShortcut("s").disabled(!entry.valid).help(L("保存  ⌘S"))
       }.controlSize(.large)
       Divider()
       Group {
         if entry.kind == .link {
-          TextField("粘贴完整网址，如 https://example.com", text: $entry.content)
+          TextField(L("粘贴完整网址，如 https://example.com"), text: $entry.content)
             .focused($focus, equals: .content)
           if !entry.content.isEmpty && entry.url == nil {
-            Text("请输入有效的 http 或 https 网址").foregroundStyle(.red)
+            Text(L("请输入有效的 http 或 https 网址")).foregroundStyle(.red)
           }
         }
         TextField(
-          entry.suggestedTitle.isEmpty ? "标题（可留空）" : entry.suggestedTitle, text: $entry.title
+          entry.suggestedTitle.isEmpty ? L("标题（可留空）") : entry.suggestedTitle, text: $entry.title
         )
         .focused($focus, equals: .title).font(.system(size: 18, weight: .medium))
         HStack {
           Image(systemName: "folder").foregroundStyle(.secondary)
-          TextField("选择或输入新分类", text: $entry.category).focused($focus, equals: .category)
-          Menu("已有分类") {
-            Button("未分类") { entry.category = "" }
+          TextField(L("选择或输入新分类"), text: $entry.category).focused($focus, equals: .category)
+          Menu(L("已有分类")) {
+            Button(L("未分类")) { entry.category = "" }
             ForEach(model.library.categories, id: \.self) { name in
               Button(name) { entry.category = name }
             }
@@ -105,7 +109,7 @@ struct Editor: View {
       if entry.kind == .prompt {
         ZStack(alignment: .topLeading) {
           if entry.content.isEmpty {
-            Text("粘贴或输入提示词正文…").foregroundStyle(.tertiary).padding(.leading, 5)
+            Text(L("粘贴或输入提示词正文…")).foregroundStyle(.tertiary).padding(.leading, 5)
           }
           TextEditor(text: $entry.content).focused($focus, equals: .content)
             .scrollContentBackground(.hidden)
@@ -117,17 +121,17 @@ struct Editor: View {
         Spacer()
       }
       HStack {
-        Text(entry.kind == .prompt ? "留空标题时使用正文首行" : "留空标题时使用网站域名")
+        Text(entry.kind == .prompt ? L("留空标题时使用正文首行") : L("留空标题时使用网站域名"))
         Spacer()
-        Text("⌘S  保存")
+        Text(L("⌘S  保存"))
       }.font(.caption).foregroundStyle(.secondary)
     }.padding(24)
       .autocorrectionDisabled()
       .onAppear { focus = .content }
       .onExitCommand { close() }
-      .alert("放弃未保存的修改？", isPresented: $discard) {
-        Button("继续编辑", role: .cancel) {}
-        Button("放弃", role: .destructive) { model.draft = nil }
+      .alert(L("放弃未保存的修改？"), isPresented: $discard) {
+        Button(L("继续编辑"), role: .cancel) {}
+        Button(L("放弃"), role: .destructive) { model.draft = nil }
       }
   }
 }
@@ -144,43 +148,43 @@ struct Categories: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack {
-        Text("管理分类").font(.title2.bold())
+        Text(L("管理分类")).font(.title2.bold())
         Spacer()
-        Button("完成", action: finish).keyboardShortcut(.cancelAction)
+        Button(L("完成"), action: finish).keyboardShortcut(.cancelAction)
       }
       Divider()
       if model.library.categories.isEmpty {
-        Text("在编辑收藏时输入分类名称，即可创建分类。").foregroundStyle(.secondary)
+        Text(L("在编辑收藏时输入分类名称，即可创建分类。")).foregroundStyle(.secondary)
       }
       ScrollView {
         ForEach(model.library.categories, id: \.self) { category in
           HStack {
             Image(systemName: "folder").foregroundStyle(.secondary)
             if editing == category {
-              TextField("分类名称", text: $name)
-              Button("取消") { editing = nil }
-              Button("保存") { rename(category, to: name) }
+              TextField(L("分类名称"), text: $name)
+              Button(L("取消")) { editing = nil }
+              Button(L("保存")) { rename(category, to: name) }
                 .disabled(name.trim.isEmpty || model.library.categories.contains(name.trim))
             } else {
               Text(category).lineLimit(1)
               Spacer()
-              Button("重命名") {
+              Button(L("重命名")) {
                 name = category
                 editing = category
               }
-              IconButton(icon: "trash", hint: "删除分类") { remove = category }
+              IconButton(icon: "trash", hint: L("删除分类")) { remove = category }
             }
           }.frame(height: 38)
         }
       }
     }.padding(24)
       .alert(
-        "移除分类？收藏将保留在「未分类」中。",
+        L("移除分类？收藏将保留在「未分类」中。"),
         isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } }),
         presenting: remove
       ) { category in
-        Button("取消", role: .cancel) {}
-        Button("移除", role: .destructive) { rename(category, to: "") }
+        Button(L("取消"), role: .cancel) {}
+        Button(L("移除"), role: .destructive) { rename(category, to: "") }
       }
   }
   func rename(_ old: String, to new: String) {

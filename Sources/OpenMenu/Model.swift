@@ -12,6 +12,15 @@ import SwiftUI
   @Published var problem: String?
   @Published var focus = 0
   @Published var shortcutActive = false
+  @Published var language = Language.saved {
+    didSet {
+      Language.table = language.load()
+      UserDefaults.standard.set(language.rawValue, forKey: "interfaceLanguage")
+      languageChanged()
+      focus += 1
+    }
+  }
+  var languageChanged: () -> Void = {}
   var dismiss: () -> Void = {}
   var copied: () -> Void = {}
   var pasteboard: NSPasteboard = .general
@@ -33,7 +42,7 @@ import SwiftUI
       }
     } catch {
       writable = false
-      problem = "无法读取本地收藏，已暂停写入以保护原文件。\n\(error.localizedDescription)"
+      problem = L("无法读取本地收藏，已暂停写入以保护原文件。") + "\n" + error.localizedDescription
     }
     index.update(library.entries)
     refresh()
@@ -41,13 +50,17 @@ import SwiftUI
 
   func refresh(keeping id: UUID? = nil) {
     results = index.search(query, scope)
-    selected = results.contains(where: { $0.id == id }) ? id : results.first?.id
+    if let id, results.contains(where: { $0.id == id }) {
+      selected = id
+    } else {
+      selected = results.first?.id
+    }
   }
   func reset() {
     if draft == nil && !managing {
       query = ""
       scope = Scope()
-      refresh()
+      selected = results.first?.id
       focus += 1
     }
   }
@@ -60,7 +73,7 @@ import SwiftUI
 
   @discardableResult func change(_ body: (inout Library) -> Void) -> Bool {
     guard writable else {
-      problem = "收藏文件不可读，未覆盖原文件。"
+      problem = L("收藏文件不可读，未覆盖原文件。")
       return false
     }
     var next = library
@@ -68,7 +81,7 @@ import SwiftUI
     do {
       if let url {
         if FileManager.default.fileExists(atPath: url.path) {
-          try library.write(url.deletingLastPathComponent().appending(path: "previous.json"))
+          try Library.backUp(url)
         }
         try next.write(url)
       }
@@ -77,7 +90,7 @@ import SwiftUI
       refresh(keeping: selected)
       return true
     } catch {
-      problem = "保存失败。\(error.localizedDescription)"
+      problem = L("保存失败。") + "\n" + error.localizedDescription
       return false
     }
   }
@@ -92,7 +105,7 @@ import SwiftUI
       let duplicate = library.entries.first(where: { $0.id != item.id && $0.url == item.url })
     {
       problem =
-        "链接已收藏在「\(duplicate.category.isEmpty ? "未分类" : duplicate.category)」中，标题为「\(duplicate.title)」。"
+        String(format: L("链接已收藏在「%@」中，标题为「%@」。"), duplicate.folder, duplicate.title)
       return
     }
     guard change({ $0.save(item) }) else { return }
@@ -108,14 +121,14 @@ import SwiftUI
   func use(_ entry: Entry, copy: Bool = false) {
     if entry.kind == .link && !copy {
       guard let url = entry.url, NSWorkspace.shared.open(url) else {
-        problem = "无法打开这个网址。"
+        problem = L("无法打开这个网址。")
         return
       }
       dismiss()
     } else {
       pasteboard.clearContents()
       guard pasteboard.setString(entry.content, forType: .string) else {
-        problem = "写入剪贴板失败，请重试。"
+        problem = L("写入剪贴板失败，请重试。")
         return
       }
       copied()

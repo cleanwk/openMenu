@@ -45,16 +45,6 @@ private final class Panel: NSPanel {
     status.button?.image = icon
     status.button?.target = self
     status.button?.action = #selector(toggle)
-    let menu = NSMenu()
-    let edit = NSMenu()
-    for (name, action, letter) in [
-      ("撤销", "undo:", "z"), ("重做", "redo:", "Z"), ("剪切", "cut:", "x"), ("复制", "copy:", "c"),
-      ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a"),
-    ] {
-      edit.addItem(withTitle: name, action: Selector(action), keyEquivalent: letter)
-    }
-    menu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = edit
-    NSApp.mainMenu = menu
     panel = Panel(
       contentRect: NSRect(x: 0, y: 0, width: 754, height: 490),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -75,13 +65,14 @@ private final class Panel: NSPanel {
       guard let self else { return }
       hide()
       status.button?.image = NSImage(
-        systemSymbolName: "checkmark.circle.fill", accessibilityDescription: "已复制")
+        systemSymbolName: "checkmark.circle.fill", accessibilityDescription: L("已复制"))
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
         self.status.button?.image = self.icon
       }
     }
     registerShortcut()
-    status.button?.toolTip = model.shortcutActive ? "OpenMenu  ⌃⌥空格" : "OpenMenu"
+    model.languageChanged = { [weak self] in self?.localizeMenus() }
+    localizeMenus()
     if model.library.entries.isEmpty { show(atIcon: true) }
   }
 
@@ -97,7 +88,9 @@ private final class Panel: NSPanel {
         NSApp.sendEvent(event)
         settle()
       }
+      var failed = false
       func check(_ value: Bool, _ label: String) {
+        if !value { failed = true }
         print(value ? "PASS" : "FAIL", label)
       }
       check(panel.isKeyWindow, "key panel")
@@ -128,9 +121,25 @@ private final class Panel: NSPanel {
       send(kVK_Escape, "\u{1B}")
       check(model.draft == nil, "cancel")
       model.pasteboard.releaseGlobally()
+      if failed { exit(1) }
       NSApp.terminate(nil)
     }
   #endif
+
+  func localizeMenus() {
+    let menu = NSMenu()
+    let edit = NSMenu()
+    for (name, action, letter) in [
+      (L("撤销"), "undo:", "z"), (L("重做"), "redo:", "Z"), (L("剪切"), "cut:", "x"),
+      (L("复制"), "copy:", "c"),
+      (L("粘贴"), "paste:", "v"), (L("全选"), "selectAll:", "a"),
+    ] {
+      edit.addItem(withTitle: name, action: Selector(action), keyEquivalent: letter)
+    }
+    menu.addItem(withTitle: L("编辑"), action: nil, keyEquivalent: "").submenu = edit
+    NSApp.mainMenu = menu
+    status.button?.toolTip = model.shortcutActive ? L("OpenMenu  ⌃⌥空格") : "OpenMenu"
+  }
 
   func registerShortcut() {
     var spec = EventTypeSpec(
