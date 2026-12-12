@@ -37,6 +37,7 @@ private final class Panel: NSPanel {
 @MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private var status: NSStatusItem!
   private var panel: Panel!
+  private var favorites: FavoritesMenu!
   private var model: Model!
   private var key: EventHotKeyRef?
   private var eventHandler: EventHandlerRef?
@@ -59,14 +60,14 @@ private final class Panel: NSPanel {
       if CommandLine.arguments.contains("--smoke") {
         model = Model(file: nil)
         model.pasteboard = NSPasteboard.withUniqueName()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { self.smoke() }
+        Timer.scheduledTimer(withTimeInterval: 0.85, repeats: false) { _ in
+          MainActor.assumeIsolated { self.smoke() }
+        }
       }
     #endif
     if model == nil { model = Model() }
     status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     status.button?.image = icon
-    status.button?.target = self
-    status.button?.action = #selector(toggle)
     panel = Panel(
       contentRect: NSRect(x: 0, y: 0, width: 754, height: 490),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -95,7 +96,19 @@ private final class Panel: NSPanel {
     registerShortcut()
     model.languageChanged = { [weak self] in self?.localizeMenus() }
     localizeMenus()
-    if model.library.entries.isEmpty { show(atIcon: true) }
+    favorites = FavoritesMenu(model: model, willOpen: { [weak self] in self?.hide() }) {
+      [weak self] command in
+      self?.handleMenu(command)
+    }
+    status.menu = favorites.root
+    #if DEBUG
+      if CommandLine.arguments.contains("--smoke") {
+        if panel.isVisible || status.menu !== favorites.root { exit(1) }
+        print("PASS native status menu, panel hidden")
+        show(atIcon: true)
+      }
+    #endif
+    if model.problem != nil { show(atIcon: true) }
   }
 
   #if DEBUG
@@ -121,7 +134,7 @@ private final class Panel: NSPanel {
       model.query = ""
       send(kVK_ANSI_N, "n", cmd: true)
       check(model.draft != nil, "new")
-      let sample = "  A “B”\n\n    你好\n"
+      let sample = "  商务邮件润色\n\n    你好，Alice\n"
       (panel.firstResponder as? NSTextView)?.insertText(
         sample, replacementRange: NSRange(location: NSNotFound, length: 0))
       settle()
@@ -142,6 +155,51 @@ private final class Panel: NSPanel {
       check(model.draft?.kind == .link, "new link")
       send(kVK_Escape, "\u{1B}")
       check(model.draft == nil, "cancel")
+      hide()
+      model.save(Entry(title: "中英互译", content: "请翻译以下文字。", category: "写作"))
+      model.save(Entry(kind: .link, title: "GitHub", content: "https://github.com", category: "开发"))
+      model.save(Entry(title: "代码审查", content: "列出回归风险。", category: "开发"))
+      model.save(Entry(title: "会议纪要", content: "提取决定和待办。", pinned: true))
+      // Run a real status item tracking cycle with only synthetic local data.
+      let timer = Timer(timeInterval: 0.32, repeats: false) { _ in
+        MainActor.assumeIsolated {
+          if let window = NSApp.windows.first(where: {
+            $0.isVisible && $0 !== self.panel && $0.frame.height > 140
+          }),
+            let view = window.contentView,
+            let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+          {
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(
+              to: URL(fileURLWithPath: ".build/menu.png"))
+          }
+          self.favorites.root.cancelTracking()
+        }
+      }
+      RunLoop.main.add(timer, forMode: .eventTracking)
+      status.button?.performClick(nil)
+      settle()
+      let rows = favorites.root.items
+      check(
+        rows.contains(where: { $0.isSectionHeader && $0.title == Kind.prompt.label }),
+        "prompt group")
+      if let index = rows.firstIndex(where: { ($0.representedObject as? Entry)?.content == sample })
+      {
+        model.pasteboard.clearContents()
+        favorites.root.performActionForItem(at: index)
+        check(
+          model.pasteboard.string(forType: .string) == sample && !panel.isVisible,
+          "menu copies without opening panel")
+      } else {
+        check(false, "missing prompt item")
+      }
+      if let i = rows.firstIndex(where: { $0.title == L("搜索与管理…") }) {
+        favorites.root.performActionForItem(at: i)
+        settle()
+        check(panel.isVisible && panel.firstResponder is NSTextView, "menu opens search on demand")
+      } else {
+        check(false, "missing manager item")
+      }
       model.pasteboard.releaseGlobally()
       if failed { exit(1) }
       NSApp.terminate(nil)
@@ -200,10 +258,25 @@ private final class Panel: NSPanel {
     show(atIcon: false)
     return false
   }
-  @objc func toggle() {
-    if panel.isVisible { hide() } else { show(atIcon: true) }
+  private func handleMenu(_ command: FavoritesMenu.Command) {
+    switch command {
+    case .use(let entry, let copy):
+      model.use(entry, copy: copy)
+      if model.problem != nil { show(atIcon: true) }
+    case .quit: NSApp.terminate(nil)
+    case .add, .manage:
+      // Wait for the status item to return key focus before opening an editor.
+      DispatchQueue.main.async { [self] in
+        if case .add(let kind) = command, model.draft == nil && !model.managing {
+          model.reset()
+          model.new(kind)
+        }
+        show(atIcon: true)
+      }
+    }
   }
   func hotkey() {
+    favorites.root.cancelTracking()
     if panel.isVisible { hide() } else { show(atIcon: false) }
   }
   func hide() { panel.orderOut(nil) }

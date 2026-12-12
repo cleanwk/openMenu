@@ -25,6 +25,7 @@ import SwiftUI
   var copied: () -> Void = {}
   var pasteboard: NSPasteboard = .general
   var current: Entry? { results.first { $0.id == selected } }
+  private(set) var revision = 0
   private var index = SearchIndex()
   private let url: URL?
   private var writable = true
@@ -86,6 +87,7 @@ import SwiftUI
         try next.write(url)
       }
       library = next
+      revision += 1
       index.update(next.entries)
       refresh(keeping: selected)
       return true
