@@ -20,6 +20,9 @@ class Openmenu < Formula
 
   def install
     ENV["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
+    # SwiftUI macros already execute inside the Homebrew build sandbox.
+    # Running a nested sandbox-exec fails on macOS 27.
+    inreplace "scripts/build.sh", "xcrun swiftc -O", "xcrun swiftc -Xfrontend -disable-sandbox -O"
     system "/bin/bash", "scripts/build.sh", "--formula"
     prefix.install "dist/OpenMenu.app"
     (bin/"openmenu").write <<~SH
