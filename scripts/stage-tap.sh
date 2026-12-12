@@ -1,17 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tap=${1:?Pass the path to the private homebrew-private checkout}
+tap=${1:?Pass the path to the cleanwk/homebrew-tap checkout}
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
-revision=$(git rev-parse "v$version^{commit}")
+url="https://github.com/cleanwk/openMenu/archive/refs/tags/v$version.tar.gz"
+sha=$(curl --fail --location --silent --show-error --retry 3 "$url" | shasum -a 256 | cut -d' ' -f1)
 mkdir -p "$tap/Formula"
 cat > "$tap/Formula/openmenu.rb" <<RUBY
 class Openmenu < Formula
   desc "Search and copy personal prompts and bookmarks from the menu bar"
   homepage "https://github.com/cleanwk/openMenu"
-  url "ssh://git@github.com/cleanwk/openMenu.git",
-      tag:      "v$version",
-      revision: "$revision"
+  url "$url"
+  sha256 "$sha"
   version "$version"
 
   depends_on xcode: ["16.0", :build]
@@ -34,6 +34,9 @@ class Openmenu < Formula
   test do
     system "/usr/bin/codesign", "--verify", "--strict", prefix/"OpenMenu.app"
     assert_predicate prefix/"OpenMenu.app/Contents/MacOS/OpenMenu", :executable?
+    %w[en ja zh-Hans zh-Hant].each do |locale|
+      assert_predicate prefix/"OpenMenu.app/Contents/Resources/#{locale}.lproj/Localizable.strings", :file?
+    end
   end
 end
 RUBY

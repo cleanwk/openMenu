@@ -45,8 +45,83 @@ let colors = [
   Palette("G", 0x9CB999, 0x547E67, 0x315840),
   Palette("H", 0x505763, 0x1D222B, 0x070A12),
 ]
-func icon(_ ctx: CGContext, _ id: Int, _ color: Palette = Palette("", 0xFFDA45, 0xFFBB16, 0xFF9D0C))
-{
+struct Spectrum {
+  let base: Int
+  let lights: [(Double, Double, Double, Int)]
+}
+let spectra = [
+  Spectrum(
+    base: 0x9353FE,
+    lights: [
+      (0.96, 0.09, 0.90, 0xFF9937), (0.7, 0.29, 0.75, 0xFF436F), (0.19, 0.98, 0.88, 0x1973FE),
+      (0.0, 0.32, 0.85, 0x63D2FF),
+    ]),
+  Spectrum(
+    base: 0xFD52A0,
+    lights: [
+      (1, 0.01, 0.8, 0xFF7A05), (0.76, 0.0, 0.52, 0xFFD72C), (0.18, 0.94, 0.89, 0x6845FF),
+      (0.02, 0.86, 0.61, 0x64B6FF), (0.06, 0.22, 0.62, 0xF7A2FB),
+    ]),
+  Spectrum(
+    base: 0x4E81FF,
+    lights: [
+      (0.28, 0.0, 0.77, 0x30DECD), (0.99, 0.26, 0.8, 0x883DFF), (0.94, 0.99, 0.86, 0xFF71C7),
+      (0.0, 0.8, 0.68, 0x15B8FD),
+    ]),
+  Spectrum(
+    base: 0x4D87FF,
+    lights: [
+      (0.99, 0.96, 0.86, 0x9151F6), (0.0, 0.24, 0.64, 0x0ACDA2), (0.42, 0.0, 0.61, 0xFFE11D),
+      (1, 0.19, 0.76, 0xFF434C),
+    ]),
+  Spectrum(
+    base: 0xF4477D,
+    lights: [
+      (0.9, 0.1, 0.76, 0xFF8D1D), (0.82, 0.0, 0.55, 0xFFDF49), (0.02, 0.98, 0.93, 0x6040FE),
+      (0.0, 0.85, 0.61, 0x329BFF),
+    ]),
+  Spectrum(
+    base: 0x8855FF,
+    lights: [
+      (0.87, 0.19, 0.82, 0xFF4479), (0.92, 0.0, 0.54, 0xFFA534), (0.08, 1.0, 0.85, 0x146FFF),
+      (0.0, 0.22, 0.64, 0x54E2EE),
+    ]),
+  Spectrum(
+    base: 0x8052E9,
+    lights: [
+      (0.09, 0.08, 0.83, 0x27D6CC), (0.1, 0.88, 0.71, 0x1762F4), (1, 1, 0.84, 0xDD49C8),
+      (0.88, 0.01, 0.6, 0xFFAADA),
+    ]),
+  Spectrum(
+    base: 0x1271F8,
+    lights: [
+      (0.13, 0.2, 0.63, 0x06C9AC), (0.72, 0.08, 0.59, 0xFFBC13), (0.96, 0.49, 0.56, 0xF84574),
+      (0.67, 1.0, 0.69, 0x7733F0),
+    ]),
+]
+func glow(_ ctx: CGContext, _ spectrum: Spectrum, _ rect: CGRect) {
+  ctx.saveGState()
+  ctx.translateBy(x: rect.minX, y: rect.minY)
+  ctx.scaleBy(x: rect.width, y: rect.height)
+  ctx.setFillColor(rgb(spectrum.base))
+  ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+  for (x, y, r, tint) in spectrum.lights {
+    let c = rgb(tint)
+    let g = CGGradient(
+      colorsSpace: space,
+      colors: [c, c.copy(alpha: 0.93)!, c.copy(alpha: 0.35)!, c.copy(alpha: 0)!] as CFArray,
+      locations: [0, 0.21, 0.68, 1])!
+    let center = Point(x: x, y: y)
+    ctx.drawRadialGradient(
+      g, startCenter: center, startRadius: 0, endCenter: center, endRadius: r, options: [])
+  }
+  ctx.restoreGState()
+}
+
+func icon(
+  _ ctx: CGContext, _ id: Int, _ color: Palette = Palette("", 0xFFDA45, 0xFFBB16, 0xFF9D0C),
+  variant: Int = 0
+) {
   ctx.saveGState()
   // The macOS icon occupies 824 of the 1024 pixels.
   ctx.translateBy(x: 100, y: 100)
@@ -65,12 +140,29 @@ func icon(_ ctx: CGContext, _ id: Int, _ color: Palette = Palette("", 0xFFDA45, 
   ctx.addPath(tile)
   ctx.clip()
   gradient(ctx, 0xFFFFFF, 0xF6F6F4, Point(x: 50, y: 0), Point(x: 50, y: 100))
+  if variant > 4 {
+    glow(ctx, spectra[variant - 1], CGRect(x: 0, y: 0, width: 100, height: 100))
+  }
   var p = Path()
   func fill(_ shape: CGPath, _ top: Int? = nil, _ lower: Int? = nil) {
     ctx.saveGState()
     ctx.addPath(shape)
     ctx.clip(using: .evenOdd)
-    gradient(ctx, top ?? color.top, lower ?? color.bottom, Point(x: 55, y: 20), Point(x: 37, y: 79))
+    if variant > 4 {
+      let c = [0xFFF6DB, 0xFFFFFF, 0xE8FAFF, 0xFFFFFF][variant - 5]
+      let g = CGGradient(
+        colorsSpace: space,
+        colors: [rgb(c), rgb(0xFFFFFF).copy(alpha: variant == 5 ? 0.55 : 0.91)!] as CFArray,
+        locations: nil)!
+      ctx.drawLinearGradient(
+        g, start: Point(x: 65, y: 23), end: Point(x: 38, y: 79),
+        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    } else if variant > 0 {
+      glow(ctx, spectra[variant - 1], shape.boundingBoxOfPath)
+    } else {
+      gradient(
+        ctx, top ?? color.top, lower ?? color.bottom, Point(x: 55, y: 20), Point(x: 37, y: 79))
+    }
     ctx.restoreGState()
   }
   switch id {
@@ -257,5 +349,35 @@ try render("colors", 1904, 900) { ctx in
 for id in ids {
   for color in colors {
     try render("0\(id)\(color.letter)", 1024, 1024) { icon($0, id, color) }
+  }
+}
+for i in 1...8 {
+  try render("08-R\(i)", 1024, 1024) { icon($0, 8, variant: i) }
+}
+try render("spectrum", 1600, 875) { ctx in
+  gradient(ctx, 0x495970, 0x242D40, Point(x: 0, y: 0), Point(x: 1600, y: 875))
+  for i in 0..<8 {
+    let x = 224 + Double(i % 4) * 384
+    let y = 187 + Double(i / 4) * 421
+    for (w, dx, dy) in [(344.0, 0.0, 0.0), (78.0, 15.0, 184.0), (44.0, 89.0, 184.0)] {
+      ctx.saveGState()
+      ctx.translateBy(x: x + dx - w / 2, y: y + dy - w / 2)
+      ctx.scaleBy(x: w / 1024, y: w / 1024)
+      icon(ctx, 8, variant: i + 1)
+      ctx.restoreGState()
+    }
+    ctx.saveGState()
+    ctx.translateBy(x: x - 81, y: y + 197)
+    ctx.scaleBy(x: 1, y: -1)
+    let label = NSAttributedString(
+      string: "R\(i+1)",
+      attributes: [
+        .font: NSFont.monospacedDigitSystemFont(ofSize: 38, weight: .medium),
+        .foregroundColor: NSColor.white,
+      ])
+    let line = CTLineCreateWithAttributedString(label)
+    ctx.textPosition = Point(x: -CTLineGetTypographicBounds(line, nil, nil, nil) / 2, y: 0)
+    CTLineDraw(line, ctx)
+    ctx.restoreGState()
   }
 }

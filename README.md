@@ -6,11 +6,11 @@ Mac 菜单栏里的个人提示词和链接收藏夹。打开就能输入，左�
 
 ## 安装与更新
 
-适用于 Apple 芯片、macOS 15 以上，需完整 Xcode 16 以上，以及能读取两个私有仓库的 GitHub SSH 身份。使用源码 Formula 在本机编译签名，无需关闭 Gatekeeper。没有面向公众的公证安装包。
+支持搭载 Apple 芯片、运行 macOS 15 或更新版本的 Mac。请安装完整的 Xcode 16 或更新版本。Homebrew 从公开的 GitHub 标签下载并校验 SHA-256，在本机编译和签名。无需 GitHub 账号或公证安装包。
 
 ```sh
-brew tap cleanwk/private git@github.com:cleanwk/homebrew-private.git
-brew install --formula cleanwk/private/openmenu
+brew tap cleanwk/tap
+brew install --formula cleanwk/tap/openmenu
 openmenu
 ```
 
@@ -18,10 +18,10 @@ openmenu
 
 ```sh
 mkdir -p ~/Applications
-ln -s "$(brew --prefix cleanwk/private/openmenu)/OpenMenu.app" ~/Applications/OpenMenu.app
+ln -s "$(brew --prefix cleanwk/tap/openmenu)/OpenMenu.app" ~/Applications/OpenMenu.app
 ```
 
-退出应用后用 `brew update && brew upgrade --formula cleanwk/private/openmenu` 更新，再运行 `openmenu`。私有仓库控制下载权限，应用本身不做在线身份验证。
+退出应用后用 `brew update && brew upgrade --formula cleanwk/tap/openmenu` 更新，再运行 `openmenu`。
 
 ## 使用
 
@@ -56,10 +56,10 @@ scripts/build.sh
 
 调试自测使用独立内存库和独立剪贴板。单独的 benchmark 测试仅计索引查询。chineseWorkflow 另测 10,000 条模拟中文提示词的文件读取与建索引、连续检索、复制和保存，详见[性能记录](docs/performance.md)。索引对 500 条以上的库用 UTF-8 相邻字节对筛选候选，再按全部词逐一核实。
 
-发版先更新 Info.plist 和测试，推送提交及对应版本标签。用 `scripts/stage-tap.sh <私有Tap检出目录>` 生成固定提交的 Formula，检查差异，推送私有 Tap。验证 `brew test cleanwk/private/openmenu`。
+发版先更新 Info.plist 和测试，推送提交及对应版本标签。用 `scripts/stage-tap.sh <homebrew-tap 检出目录>` 生成包含归档校验值的 Formula，检查差异后推送至 [cleanwk/homebrew-tap](https://github.com/cleanwk/homebrew-tap)。验证 `brew test cleanwk/tap/openmenu`。
 
 ## 图标候选
 
-[十个轮廓](docs/icons/candidates.png) · [三款的八种配色](docs/icons/colors.png)
+[十个轮廓](docs/icons/candidates.png) · [三款的八种配色](docs/icons/colors.png) · [书签多色渐变](docs/icons/spectrum.png)
 
 运行 `swift scripts/candidates.swift` 即可用原生 Core Graphics 从路径重新生成所有 1024 像素单图和预览。预览不打包进安装的应用。
