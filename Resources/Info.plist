@@ -8,8 +8,15 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>OpenMenu</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleShortVersionString</key><string>1.2.0</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleShortVersionString</key><string>1.3.0</string>
+    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+      <dict>
+        <key>CFBundleURLName</key><string>com.cleanwk.OpenMenu.navigation</string>
+        <key>CFBundleURLSchemes</key><array><string>openmenu</string></array>
+      </dict>
+    </array>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSUIElement</key><true/>
     <key>LSMultipleInstancesProhibited</key><true/>

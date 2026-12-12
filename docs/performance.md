@@ -16,3 +16,13 @@ OPENMENU_BENCH=1 swift test -c release --no-parallel
 同次运行中，从 JSON 加载数据、建立索引并确定首条结果用时 211.49 毫秒。添加第 10,001 条内容并保留上版文件用时 67.03 毫秒。两项均为单次耗时。
 
 测量范围在数据模型层，未计入系统启动进程、面板绘制、输入法及外部应用响应。没有 Super Menu 同条件数据，不据此推算竞品倍数。
+
+## 启动器接口
+
+在同一台 Mac 上运行 `scripts/build.sh` 后执行以下命令。
+
+```sh
+python3 scripts/check-launchers.py dist/OpenMenu.app/Contents/MacOS/OpenMenu
+```
+
+脚本为每次测试创建临时用户目录，用 1,000 条模拟中文提示词查询 `zwrs 920`，逐次核对标题、换行、空格和特殊字符。每种入口启动 12 次，Raycast 调用的可执行文件中位耗时 78.0 毫秒，Alfred Script Filter 脚本中位耗时 80.3 毫秒。包含进程启动、读取文件、检索、输出和解析 JSON，不含启动器界面、输入等待和渲染。

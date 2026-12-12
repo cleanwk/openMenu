@@ -23,7 +23,6 @@
           category: "写作", pinned: true))
       for name in ["light", "dark", "empty", "editor"] {
         let model = Model(file: nil, initial: name == "empty" ? Library() : library)
-        model.shortcutActive = true
         if name == "editor" { model.draft = model.current }
         let view = NSHostingView(rootView: Palette(model: model))
         let window = NSWindow(

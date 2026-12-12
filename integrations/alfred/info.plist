@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>bundleid</key>
+	<string>com.cleanwk.openmenu.alfred</string>
+	<key>connections</key>
+	<dict>
+		<key>9A14360C-BC7D-4168-B3E6-01FA7478245C</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>ECDA95B8-4202-4153-A677-77DB391C9855</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+	</dict>
+	<key>createdby</key>
+	<string>cleanwk</string>
+	<key>description</key>
+	<string>Search local prompts and bookmarks in OpenMenu</string>
+	<key>disabled</key>
+	<false/>
+	<key>name</key>
+	<string>OpenMenu</string>
+	<key>objects</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttreatemptyqueryasnil</key>
+				<false/>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>keyword</key>
+				<string>om</string>
+				<key>queuedelaycustom</key>
+				<integer>3</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string>OpenMenu …</string>
+				<key>script</key>
+				<string>cli="/opt/homebrew/opt/openmenu/OpenMenu.app/Contents/MacOS/OpenMenu"
+if [[ -x "$cli" ]] &amp;&amp; /usr/bin/plutil -extract CFBundleURLTypes xml1 -o - "${cli%/MacOS/OpenMenu}/Info.plist" &gt;/dev/null 2&gt;&amp;1; then
+  exec "$cli" --launcher alfred "$1"
+fi
+printf '%s\n' '{"items":[{"title":"Install or update OpenMenu 1.3+","subtitle":"brew install --formula cleanwk/tap/openmenu","valid":false,"text":{"copy":"brew install --formula cleanwk/tap/openmenu"}}]}'</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>subtext</key>
+				<string>Search prompts and links / 搜索提示词和链接</string>
+				<key>title</key>
+				<string>OpenMenu</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>9A14360C-BC7D-4168-B3E6-01FA7478245C</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec /opt/homebrew/opt/openmenu/OpenMenu.app/Contents/MacOS/OpenMenu --launcher run "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ECDA95B8-4202-4153-A677-77DB391C9855</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+	</array>
+	<key>readme</key>
+	<string>OpenMenu 1.3+ · Apple silicon · Homebrew
+brew install --formula cleanwk/tap/openmenu
+
+输入 om 和空格浏览置顶及最近收藏。继续输入标题、正文、分类、拼音或首字母。选择提示词复制原文，选择链接在浏览器中打开。可通过 Alfred 的复制和大字预览功能查看完整内容。
+
+Type om and a space to browse pinned and recent items. Search titles, categories, content or pinyin. Select a prompt to copy it or a link to open it. Alfred's Copy and Large Type actions use the complete original value. Results follow the language selected in OpenMenu.</string>
+	<key>uidata</key>
+	<dict>
+		<key>9A14360C-BC7D-4168-B3E6-01FA7478245C</key>
+		<dict>
+			<key>xpos</key>
+			<integer>90</integer>
+			<key>ypos</key>
+			<integer>120</integer>
+		</dict>
+		<key>ECDA95B8-4202-4153-A677-77DB391C9855</key>
+		<dict>
+			<key>xpos</key>
+			<integer>350</integer>
+			<key>ypos</key>
+			<integer>120</integer>
+		</dict>
+	</dict>
+	<key>version</key>
+	<string>1.3.0</string>
+	<key>webaddress</key>
+	<string>https://github.com/cleanwk/openMenu</string>
+</dict>
+</plist>

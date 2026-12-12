@@ -94,6 +94,18 @@ struct SearchIndex {
 
   private func pair(_ first: UInt8, _ second: UInt8) -> Int { (Int(first) << 8) | Int(second) }
 
+  // A launcher invocation runs one query, so building reusable postings costs
+  // more than scanning. Keep the same scoring and stable tie order as the UI.
+  static func singleQuery(_ entries: [Entry], query: String, category: String?) -> [Entry] {
+    let rows = category.map { value in entries.filter { $0.category == value } } ?? entries
+    let ordered = rows.filter(\.pinned) + rows.filter { !$0.pinned }
+    guard !query.trim.isEmpty else { return ordered }
+    var index = SearchIndex()
+    var romanizer = Romanizer()
+    index.records = ordered.map { Record($0, romanizer: &romanizer) }
+    return index.search(query)
+  }
+
   mutating func update(_ entries: [Entry]) {
     var romanizer = Romanizer()
     var next = [UUID: Record]()
@@ -139,6 +151,7 @@ struct SearchIndex {
   func search(_ query: String, _ scope: Scope = Scope()) -> [Entry] {
     let words = Self.words(query).map { Array($0.utf8) }
     if words.isEmpty && scope == Scope() { return records.map(\.entry) }
+    let fullTitle = words.count > 1 ? Array(query.trim.folded.utf8) : []
     var matches = [(Int, Entry)]()
     var candidates: [Int32]?
     if !postings.isEmpty {
@@ -159,6 +172,7 @@ struct SearchIndex {
         guard let points = record.score(word) else { continue row }
         rank += points
       }
+      if !fullTitle.isEmpty && record.title.bytes == fullTitle { rank = Int.max }
       matches.append((rank, record.entry))
     }
     if !words.isEmpty { matches.sort { $0.0 > $1.0 } }

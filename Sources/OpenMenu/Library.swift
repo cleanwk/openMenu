@@ -49,6 +49,9 @@ extension String {
 }
 
 struct Library: Codable, Equatable {
+  static var location: URL {
+    URL.applicationSupportDirectory.appending(path: "OpenMenu/library.json")
+  }
   private(set) var entries = [Entry]()
   private(set) var categories = [String]()
   private var version = 1

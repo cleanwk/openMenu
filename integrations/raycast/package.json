@@ -1,0 +1,43 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "openmenu",
+  "title": "OpenMenu",
+  "icon": "icon.png",
+  "description": "Find, preview and use local prompts and links from your OpenMenu library.",
+  "author": "cleanwk",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search OpenMenu",
+      "description": "Find prompts and bookmarks by title, content, category or pinyin",
+      "keywords": [
+        "om",
+        "prompts",
+        "bookmarks",
+        "提示词",
+        "收藏"
+      ],
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist -o build -I --exit-on-error",
+    "dev": "ray develop",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "2.16.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}

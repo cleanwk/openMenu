@@ -39,8 +39,7 @@ private final class Panel: NSPanel {
   private var panel: Panel!
   private var favorites: FavoritesMenu!
   private var model: Model!
-  private var key: EventHotKeyRef?
-  private var eventHandler: EventHandlerRef?
+  private var pendingRoute: Launcher.Route?
   private lazy var icon: NSImage = {
     let image = Artwork.icon.copy() as! NSImage
     image.size = NSSize(width: 20, height: 20)
@@ -93,7 +92,6 @@ private final class Panel: NSPanel {
         self.status.button?.image = self.icon
       }
     }
-    registerShortcut()
     model.languageChanged = { [weak self] in self?.localizeMenus() }
     localizeMenus()
     favorites = FavoritesMenu(model: model, willOpen: { [weak self] in self?.hide() }) {
@@ -108,7 +106,36 @@ private final class Panel: NSPanel {
         show(atIcon: true)
       }
     #endif
-    if model.problem != nil { show(atIcon: true) }
+    if let route = pendingRoute {
+      handleRoute(route)
+      pendingRoute = nil
+    } else if model.problem != nil {
+      show(atIcon: true)
+    }
+  }
+
+  func application(_ application: NSApplication, open urls: [URL]) {
+    guard let url = urls.first, let route = Launcher.Route(url) else { return }
+    if panel == nil { pendingRoute = route } else { handleRoute(route) }
+  }
+
+  private func handleRoute(_ route: Launcher.Route) {
+    favorites.root.cancelTracking()
+    if model.draft != nil || model.managing {
+      show(atIcon: false)
+      return
+    }
+    switch route {
+    case .create(let kind): handleMenu(.add(kind))
+    case .manage: show(atIcon: false)
+    case .show(let id):
+      show(atIcon: false)
+      if model.results.contains(where: { $0.id == id }) {
+        model.selected = id
+      } else {
+        model.problem = L("收藏已更改，请重新搜索。")
+      }
+    }
   }
 
   #if DEBUG
@@ -132,7 +159,8 @@ private final class Panel: NSPanel {
       send(kVK_ANSI_A, "a")
       check(model.query == "a", "initial focus")
       model.query = ""
-      send(kVK_ANSI_N, "n", cmd: true)
+      handleMenu(.add(.prompt))
+      settle()
       check(model.draft != nil, "new")
       let sample = "  商务邮件润色\n\n    你好，Alice\n"
       (panel.firstResponder as? NSTextView)?.insertText(
@@ -146,12 +174,13 @@ private final class Panel: NSPanel {
       send(kVK_Return, "\r")
       check(model.pasteboard.string(forType: .string) == sample, "return copies exactly")
       check(!panel.isVisible, "dismiss")
-      hotkey()
+      show(atIcon: false)
       settle()
       check(
         panel.isKeyWindow && model.query.isEmpty && panel.firstResponder is NSTextView,
         "reopen and focus")
-      send(kVK_ANSI_L, "l", cmd: true)
+      handleMenu(.add(.link))
+      settle()
       check(model.draft?.kind == .link, "new link")
       send(kVK_Escape, "\u{1B}")
       check(model.draft == nil, "cancel")
@@ -218,32 +247,7 @@ private final class Panel: NSPanel {
     }
     menu.addItem(withTitle: L("编辑"), action: nil, keyEquivalent: "").submenu = edit
     NSApp.mainMenu = menu
-    status.button?.toolTip = model.shortcutActive ? L("OpenMenu  ⌃⌥空格") : "OpenMenu"
-  }
-
-  func registerShortcut() {
-    var spec = EventTypeSpec(
-      eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-    let result = InstallEventHandler(
-      GetApplicationEventTarget(),
-      { _, event, context in
-        guard let context, let event else { return OSStatus(eventNotHandledErr) }
-        var pressed = EventHotKeyID()
-        guard
-          GetEventParameter(
-            event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
-            MemoryLayout<EventHotKeyID>.size, nil, &pressed) == noErr,
-          pressed.signature == 0x4f4d_4e55
-        else { return OSStatus(eventNotHandledErr) }
-        let app = Unmanaged<App>.fromOpaque(context).takeUnretainedValue()
-        DispatchQueue.main.async { app.hotkey() }
-        return noErr
-      }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
-    guard result == noErr else { return }
-    model.shortcutActive =
-      RegisterEventHotKey(
-        UInt32(kVK_Space), UInt32(controlKey | optionKey),
-        EventHotKeyID(signature: 0x4f4d_4e55, id: 1), GetApplicationEventTarget(), 0, &key) == noErr
+    status.button?.toolTip = "OpenMenu"
   }
 
   func windowDidResignKey(_ notification: Notification) {
@@ -274,10 +278,6 @@ private final class Panel: NSPanel {
         show(atIcon: true)
       }
     }
-  }
-  func hotkey() {
-    favorites.root.cancelTracking()
-    if panel.isVisible { hide() } else { show(atIcon: false) }
   }
   func hide() { panel.orderOut(nil) }
   func show(atIcon: Bool) {
@@ -335,30 +335,16 @@ private final class Panel: NSPanel {
       }
       return true
     }
-    if flags == .command {
-      switch letter {
-      case "c":
-        if let view = panel.firstResponder as? NSTextView, view.selectedRange().length > 0 {
-          return false
-        }
-        if let entry = model.current { model.use(entry, copy: true) }
-      case "e": model.draft = model.current
-      case "n": model.new(.prompt)
-      case "l": model.new(.link)
-      case "f":
-        focusSearch()
-        model.focus += 1
-      case "w": hide()
-      default: return false
-      }
-      return true
-    }
     return false
   }
 }
 
 @main struct Main {
   @MainActor static func main() {
+    let arguments = CommandLine.arguments
+    if arguments.dropFirst().first == "--launcher" {
+      exit(Launcher.run(Array(arguments.dropFirst(2))))
+    }
     let app = NSApplication.shared
     let delegate = App()
     app.setActivationPolicy(.accessory)

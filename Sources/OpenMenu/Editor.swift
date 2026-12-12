@@ -80,7 +80,7 @@ struct Editor: View {
         Spacer()
         Button(L("取消"), action: close).keyboardShortcut(.cancelAction)
         Button(L("保存")) { model.save(entry) }.buttonStyle(.borderedProminent)
-          .keyboardShortcut("s").disabled(!entry.valid).help(L("保存  ⌘S"))
+          .keyboardShortcut("s").disabled(!entry.valid)
       }.controlSize(.large)
       Divider()
       Group {
@@ -123,7 +123,6 @@ struct Editor: View {
       HStack {
         Text(entry.kind == .prompt ? L("留空标题时使用正文首行") : L("留空标题时使用网站域名"))
         Spacer()
-        Text(L("⌘S  保存"))
       }.font(.caption).foregroundStyle(.secondary)
     }.padding(24)
       .autocorrectionDisabled()

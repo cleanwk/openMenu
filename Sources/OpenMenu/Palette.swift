@@ -122,12 +122,12 @@ struct Palette: View {
           model.new(.prompt)
         } label: {
           Label(L("新建提示词"), systemImage: Kind.prompt.symbol)
-        }.keyboardShortcut("n")
+        }
         Button {
           model.new(.link)
         } label: {
           Label(L("收藏链接"), systemImage: "link")
-        }.keyboardShortcut("l")
+        }
       } label: {
         Image(systemName: "plus").font(.system(size: 15, weight: .medium)).frame(
           width: 28, height: 28)
@@ -247,7 +247,7 @@ struct Palette: View {
             icon: item.pinned ? "pin.fill" : "pin", hint: item.pinned ? L("取消置顶") : L("置顶"),
             active: item.pinned
           ) { pin(item) }
-          IconButton(icon: "square.and.pencil", hint: L("编辑  ⌘E")) { model.draft = item }
+          IconButton(icon: "square.and.pencil", hint: L("编辑")) { model.draft = item }
           IconButton(icon: "trash", hint: L("删除")) { deletion = item }
         }.padding(.top, 13)
         Text(item.title).font(.system(size: 21, weight: .semibold)).lineLimit(2).padding(.top, 12)
@@ -262,7 +262,7 @@ struct Palette: View {
           .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
           Spacer()
           if item.kind == .link {
-            IconButton(icon: "doc.on.doc", hint: L("复制网址  ⌘C")) { model.use(item, copy: true) }
+            IconButton(icon: "doc.on.doc", hint: L("复制网址")) { model.use(item, copy: true) }
           }
           Button {
             model.use(item)
@@ -286,7 +286,6 @@ struct Palette: View {
         .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
         .accessibilityHidden(true)
       Text(L("收藏常用提示词和链接")).font(.system(size: 21, weight: .semibold))
-      Text(L("按 ⌘N 写下第一条提示词，或按 ⌘L 收藏网址。")).foregroundStyle(.secondary)
       HStack(spacing: 10) {
         Button {
           model.new(.prompt)
@@ -304,13 +303,11 @@ struct Palette: View {
 
   var footer: some View {
     HStack(spacing: 16) {
-      if model.shortcutActive { Text(L("⌃⌥空格  唤起")) }
       Spacer()
       if !model.results.isEmpty {
         Text(model.results.count == 1 ? L("1 条") : String(format: L("%d 条"), model.results.count))
           .monospacedDigit()
         Text(L("↑ ↓  选择"))
-        Text(L("⌘C  复制"))
       }
       Text(L("esc  关闭"))
     }.font(.system(size: 11.5)).foregroundStyle(.secondary).padding(.horizontal, 19).frame(

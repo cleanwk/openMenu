@@ -27,12 +27,18 @@ class Openmenu < Formula
     prefix.install "dist/OpenMenu.app"
     (bin/"openmenu").write <<~SH
       #!/bin/bash
+      if [[ "\$1" == "--launcher" ]]; then
+        exec "#{opt_prefix}/OpenMenu.app/Contents/MacOS/OpenMenu" "\$@"
+      fi
       exec /usr/bin/open "#{opt_prefix}/OpenMenu.app"
     SH
   end
 
   test do
     system "/usr/bin/codesign", "--verify", "--strict", prefix/"OpenMenu.app"
+    %w[alfred raycast].each do |launcher|
+      assert_match '"items"', shell_output("#{bin}/openmenu --launcher #{launcher}")
+    end
     assert_predicate prefix/"OpenMenu.app/Contents/MacOS/OpenMenu", :executable?
     assert_predicate prefix/"OpenMenu.app/Contents/Resources/OpenMenu.icns", :file?
     %w[en ja zh-Hans zh-Hant].each do |locale|

@@ -138,7 +138,7 @@ import Testing
   #expect(Language.resolve(["ja-JP"]) == .japanese)
   #expect(Language.resolve(["fr"]) == .english)
   let original = Language.simplified.load()
-  #expect(original.count == 82)
+  #expect(original.count == 85)
   for language in Language.allCases {
     let table = language.load()
     #expect(Set(table.keys) == Set(original.keys))

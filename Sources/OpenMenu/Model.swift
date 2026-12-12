@@ -11,7 +11,6 @@ import SwiftUI
   @Published var managing = false
   @Published var problem: String?
   @Published var focus = 0
-  @Published var shortcutActive = false
   @Published var language = Language.saved {
     didSet {
       Language.table = language.load()
@@ -31,7 +30,7 @@ import SwiftUI
   private var writable = true
 
   init(
-    file: URL? = URL.applicationSupportDirectory.appending(path: "OpenMenu/library.json"),
+    file: URL? = Library.location,
     initial: Library = Library()
   ) {
     url = file
